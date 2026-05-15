@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  email        String    @unique
+  passwordHash String
+  fullName     String?
+  avatarUrl    String?
+  bio          String    @default("")
+  role         String    @default("student")
+  isActive     Boolean   @default(true)
+  isVerified   Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastLogin    DateTime?
+
+  resources     Resource[]
+  groupMembers  GroupMember[]
+  notifications Notification[]
+  ratings       Rating[]
+  savedResources SavedResource[]
+  downloads     Download[]
+  adminLogs     AdminLog[] @relation("AdminActions")
+  sentMessages  GroupMessage[] @relation("MessageSender")
+  createdGroups StudyGroup[] @relation("GroupCreator")
+  sharedInGroups GroupResource[] @relation("ResourceSharer")
+  feedback      Feedback[]
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  icon        String?
+  color       String?
+  createdAt   DateTime @default(now())
+
+  resources Resource[]
+}
+
+model Resource {
+  id           Int      @id @default(autoincrement())
+  title        String
+  description  String?
+  fileUrl      String
+  fileType     String
+  fileSize     Int?
+  thumbnailUrl String?
+  semester     String?
+  subject      String?
+  tags         String   @default("[]")
+  status       String   @default("pending")
+  downloadCount Int    @default(0)
+  viewCount    Int      @default(0)
+  ratingAvg    Float    @default(0.0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  categoryId  Int?
+  uploaderId  Int
+
+  category     Category?       @relation(fields: [categoryId], references: [id])
+  uploader     User            @relation(fields: [uploaderId], references: [id])
+  ratings      Rating[]
+  savedBy      SavedResource[]
+  downloads    Download[]
+  groupResources GroupResource[]
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([uploaderId])
+}
+
+model Rating {
+  id         Int      @id @default(autoincrement())
+  rating     Int
+  review     String?
+  createdAt  DateTime @default(now())
+
+  resourceId Int
+  userId     Int
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId, userId])
+}
+
+model SavedResource {
+  id         Int      @id @default(autoincrement())
+  folderName String   @default("Default")
+  createdAt  DateTime @default(now())
+
+  userId     Int
+  resourceId Int
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+}
+
+model Download {
+  id           Int      @id @default(autoincrement())
+  downloadedAt DateTime @default(now())
+
+  userId     Int
+  resourceId Int
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+}
+
+model StudyGroup {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  isPrivate   Boolean  @default(false)
+  inviteCode  String?  @unique
+  maxMembers  Int      @default(50)
+  createdAt   DateTime @default(now())
+
+  createdById Int
+
+  createdBy User           @relation("GroupCreator", fields: [createdById], references: [id])
+  members   GroupMember[]
+  messages  GroupMessage[]
+  resources GroupResource[]
+}
+
+model GroupMember {
+  id       Int      @id @default(autoincrement())
+  role     String   @default("member")
+  joinedAt DateTime @default(now())
+
+  groupId Int
+  userId  Int
+
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+}
+
+model GroupMessage {
+  id          Int      @id @default(autoincrement())
+  message     String
+  messageType String   @default("text")
+  fileUrl     String?
+  createdAt   DateTime @default(now())
+
+  groupId  Int
+  senderId Int
+
+  group  StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sender User       @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, createdAt])
+}
+
+model GroupResource {
+  id        Int      @id @default(autoincrement())
+  sharedAt  DateTime @default(now())
+
+  groupId    Int
+  resourceId Int
+  sharedBy   Int
+
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  resource Resource   @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  sharer   User       @relation("ResourceSharer", fields: [sharedBy], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, resourceId])
+}
+
+model Notification {
+  id            Int      @id @default(autoincrement())
+  type          String
+  title         String
+  message       String?
+  referenceId   Int?
+  referenceType String?
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  userId Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model Feedback {
+  id            Int      @id @default(autoincrement())
+  type          String
+  subject       String?
+  message       String
+  status        String   @default("open")
+  adminResponse String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AdminLog {
+  id         Int      @id @default(autoincrement())
+  action     String
+  targetType String?
+  targetId   Int?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  adminId Int
+  admin   User @relation("AdminActions", fields: [adminId], references: [id], onDelete: Cascade)
+}

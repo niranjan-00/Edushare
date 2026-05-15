@@ -1,0 +1,7 @@
+{
+  "name": "edushare-api",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "python3 -u app.py"
+  }
+}
